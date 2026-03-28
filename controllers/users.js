@@ -1,6 +1,6 @@
 let userModel = require("../schemas/users");
 module.exports = {
-    CreateAnUser: async function (username, password, email, role,session,
+    CreateAnUser: async function (username, password, email, role,
         fullName, avatarUrl, status, loginCount
     ) {
         let newItem = new userModel({
@@ -13,7 +13,7 @@ module.exports = {
             role: role,
             loginCount: loginCount
         });
-        await newItem.save({session});
+        await newItem.save();
         return newItem; 
     },
     GetAllUser: async function () {

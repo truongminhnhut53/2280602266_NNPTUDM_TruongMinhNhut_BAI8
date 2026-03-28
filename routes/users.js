@@ -4,6 +4,9 @@ let userModel = require("../schemas/users");
 let { CreateAnUserValidator, validatedResult, ModifyAnUser } = require('../utils/validateHandler')
 let userController = require('../controllers/users')
 let { CheckLogin,CheckRole } = require('../utils/authHandler')
+let { generateRandomPassword } = require('../utils/constant')
+let { sendWelcomeEmail } = require('../utils/mailHandler')
+let bcrypt = require('bcrypt')
 
 router.get("/", CheckLogin,CheckRole("ADMIN"), async function (req, res, next) {
   let users = await userController.GetAllUser()
@@ -25,16 +28,45 @@ router.get("/:id", CheckLogin,CheckRole("ADMIN","MODERATOR"), async function (re
   }
 });
 
-router.post("/", CreateAnUserValidator, validatedResult, async function (req, res, next) {
+// Middleware: Tự động tạo password ngẫu nhiên nếu không gửi
+router.post("/", (req, res, next) => {
+  if (!req.body.password) {
+    req.body.password = generateRandomPassword(16);
+    req.isRandomPassword = true;
+  }
+  next();
+}, CreateAnUserValidator, validatedResult, async function (req, res, next) {
   try {
+    // Nếu không gửi password thì tạo password ngẫu nhiên 16 ký tự
+    let plainPassword = req.body.password;
+    let isRandomPassword = req.isRandomPassword || false;
+    
+    // Hash password trước khi lưu
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
+    
     let newItem = await userController.CreateAnUser(
-      req.body.username, req.body.password, req.body.email, req.body.role,
+      req.body.username, hashedPassword, req.body.email, req.body.role,
       req.body.fullName, req.body.avatarUrl, req.body.status, req.body.loginCount
     )
+    
+    // Gửi email chứa mật khẩu
+    try {
+      await sendWelcomeEmail(req.body.email, req.body.username, plainPassword);
+      console.log(`✅ Email đã gửi cho: ${req.body.email}`);
+    } catch (emailError) {
+      console.error('❌ Lỗi gửi email:', emailError.message);
+      // Không trả về lỗi nếu gửi email thất bại, vẫn tạo user thành công
+    }
+    
     // populate cho đẹp
     let saved = await userModel
       .findById(newItem._id)
-    res.send(saved);
+    
+    res.send({
+      message: isRandomPassword ? 'User được tạo với mật khẩu ngẫu nhiên, email đã được gửi' : 'User được tạo thành công, email đã được gửi',
+      user: saved,
+      passwordGenerated: isRandomPassword
+    });
   } catch (err) {
     res.status(400).send({ message: err.message });
   }

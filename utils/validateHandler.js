@@ -31,7 +31,7 @@ module.exports = {
     CreateAnUserValidator: [
         body('username').notEmpty().withMessage("username khong duoc rong").bail().isAlphanumeric().withMessage("username khong duoc chua ki tu dac biet"),
         body('email').notEmpty().withMessage("email khong duoc rong").bail().isEmail().withMessage("email sai dinh dang").normalizeEmail(),
-        body('password').notEmpty().withMessage("password khong duoc rong").bail().isStrongPassword({
+        body('password').optional().isStrongPassword({
             minLength: 8,
             minLowercase: 1,
             minNumbers: 1,
